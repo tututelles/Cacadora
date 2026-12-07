@@ -1,0 +1,22 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Diagnóstico</title></head>
+<body style="font:14px system-ui;padding:24px;max-width:760px"><h2>Diagnóstico</h2><pre id="o">carregando...</pre>
+<script type="module">
+import {auth,db} from "./assets/firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {doc,getDoc,collection,query,where,getDocs} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const o=document.getElementById("o");const L=[];const out=()=>o.textContent=L.join("\n");
+async function t(n,fn){try{const r=await fn();L.push("OK    "+n+(r!==undefined?" -> "+r:""))}catch(e){L.push("ERRO  "+n+" -> "+e.code)}out()}
+onAuthStateChanged(auth,async u=>{
+ if(!u){o.textContent="Faça login primeiro (login.html).";return}
+ L.push("UID logado: "+u.uid);L.push("E-mail: "+u.email);
+ const s=await getDoc(doc(db,"users",u.uid));
+ if(!s.exists()){L.push("ERRO: não existe users/"+u.uid+" (ID do documento diferente do UID)");out();return}
+ const d=s.data();
+ for(const k of ["role","status","department"])L.push(k+" = "+JSON.stringify(d[k])+"  ("+typeof d[k]+")");
+ L.push("Campos: "+Object.keys(d).join(", "));out();
+ await t("ler users status==pending",async()=>(await getDocs(query(collection(db,"users"),where("status","==","pending")))).size+" docs");
+ await t("ler users status==active",async()=>(await getDocs(query(collection(db,"users"),where("status","==","active")))).size+" docs");
+ await t("ler tasks (todas)",async()=>(await getDocs(collection(db,"tasks"))).size+" docs");
+ if(d.department)await t("ler tasks da sua diretoria",async()=>(await getDocs(query(collection(db,"tasks"),where("department","==",d.department)))).size+" docs");
+});
+</script></body></html>
