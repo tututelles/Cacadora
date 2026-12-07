@@ -1,12 +1,16 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aguardando</title><link rel="stylesheet" href="assets/style.css"></head><body class="center"><div class="box" style="text-align:center">
-<h1>Cadastro recebido</h1><p class="sub">Um diretor precisa definir sua função e diretoria.</p>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aguardando</title><link rel="stylesheet" href="assets/style.css"></head>
+<body class="center"><div class="box" style="text-align:center">
+<h1 id="t">Cadastro recebido</h1><p class="sub" id="s">Um diretor precisa definir sua função e diretoria.</p>
 <button class="ghost" id="chk">Verificar liberação</button> <button class="ghost" id="out">Sair</button></div>
 <script type="module">
 import {auth,db,logout} from "./assets/firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-document.getElementById("out").onclick=logout;
-onAuthStateChanged(auth,u=>{if(!u)return location.replace("login.html");
- const b=document.getElementById("chk");
- b.onclick=async()=>{const s=await getDoc(doc(db,"users",u.uid));if(String(s.data()?.status).trim()==="active")location.replace("dashboard.html");else b.textContent="Ainda pendente"}});
+const $=id=>document.getElementById(id);
+$("out").onclick=logout;
+async function check(u){const s=await getDoc(doc(db,"users",u.uid));const st=String(s.data()?.status||"").trim();
+ if(st==="active")return location.replace("dashboard.html");
+ if(st==="rejected"){$("t").textContent="Acesso não liberado";$("s").textContent="Seu cadastro foi negado ou seu acesso foi removido. Fale com a diretoria.";$("chk").style.display="none"}
+ else $("chk").textContent="Ainda pendente"}
+onAuthStateChanged(auth,u=>{if(!u)return location.replace("login.html");check(u);$("chk").onclick=()=>check(u)});
 </script></body></html>

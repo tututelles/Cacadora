@@ -1,9 +1,11 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Equipe</title><link rel="stylesheet" href="assets/style.css"></head>
 <body><nav id="nav"></nav><main>
-<h1>Equipe</h1><p class="sub">Aprove cadastros e defina funções.</p>
+<h1>Equipe</h1><p class="sub">Aprove, negue ou remova pessoas e defina funções.</p>
 <div class="msg" id="err"></div>
 <h2>Pendentes</h2><table><tbody id="pend"></tbody></table>
-<h2>Membros</h2><table><tbody id="act"></tbody></table></main>
+<h2>Membros</h2><table><tbody id="act"></tbody></table>
+<div id="rejWrap" style="display:none"><h2>Recusados / removidos</h2><table><tbody id="rej"></tbody></table></div>
+</main>
 <script type="module">
 import {db,guard,navbar,isLeader,DEPARTMENTS,ROLE_LABEL,deptName,esc} from "./assets/firebase.js";
 import {collection,query,where,getDocs,doc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -12,26 +14,42 @@ const me=await guard({manage:true});navbar(me);
 const leader=isLeader(me);
 const roles=leader?["presidente","vice","diretor","gerente","colaborador"]:["gerente","colaborador"];
 const opts=(arr,fn,sel)=>arr.map(x=>`<option value="${fn(x)[0]}" ${fn(x)[0]===sel?"selected":""}>${fn(x)[1]}</option>`).join("");
-function row(d,pending){const u=d.data();
+const canTouch=u=>leader||["pending","gerente","colaborador"].includes(u.role);
+function row(d,kind){const u=d.data();
+ if(!canTouch(u))return `<tr><td>${esc(u.name)}<br><small style="color:var(--mut)">${esc(u.email)}</small></td><td colspan="3"><span class="tag">${ROLE_LABEL[u.role]||esc(u.role)}</span></td></tr>`;
  const dept=leader?`<select data-k="dept">${opts(DEPARTMENTS,x=>[x.id,x.name],u.department)}</select>`:`<span>${deptName(me.department)}</span>`;
+ const main=kind==="active"?"Salvar":"Aprovar";
+ const sec=kind==="pending"?`<button class="ghost sm" data-act="deny">Negar</button>`:kind==="active"?`<button class="ghost sm" data-act="remove">Remover</button>`:"";
  return `<tr data-id="${d.id}"><td>${esc(u.name)}<br><small style="color:var(--mut)">${esc(u.email)}</small></td><td>${dept}</td>
- <td><select data-k="role">${opts(roles,x=>[x,ROLE_LABEL[x]],u.role==="pending"?"colaborador":u.role)}</select></td>
- <td><button class="sm" data-act="save">${pending?"Aprovar":"Salvar"}</button></td></tr>`}
+ <td><select data-k="role">${opts(roles,x=>[x,ROLE_LABEL[x]],["pending","rejected"].includes(u.role)?"colaborador":u.role)}</select></td>
+ <td><div class="row"><button class="sm" data-act="save">${main}</button>${sec}</div></td></tr>`}
 async function load(){
  $("err").textContent="";
- try{const pend=await getDocs(query(collection(db,"users"),where("status","==","pending")));
-  $("pend").innerHTML=pend.docs.map(d=>row(d,true)).join("")||"<tr><td>Nenhum cadastro pendente.</td></tr>";
- }catch(e){console.error(e);$("err").textContent="Erro ao ler pendentes: "+e.code+" — as regras não reconhecem seu perfil (confira role=presidente e status=active exatos) ou não foram publicadas."}
- try{const act=leader?await getDocs(query(collection(db,"users"),where("status","==","active")))
+ try{const s=await getDocs(query(collection(db,"users"),where("status","==","pending")));
+  $("pend").innerHTML=s.docs.map(d=>row(d,"pending")).join("")||"<tr><td>Nenhum cadastro pendente.</td></tr>";
+ }catch(e){console.error(e);$("err").textContent="Erro ao ler pendentes: "+e.code}
+ try{const s=leader?await getDocs(query(collection(db,"users"),where("status","==","active")))
    :await getDocs(query(collection(db,"users"),where("department","==",me.department)));
-  $("act").innerHTML=act.docs.filter(d=>d.id!==me.uid).map(d=>row(d,false)).join("")||"<tr><td>Ninguém ainda.</td></tr>";
+  $("act").innerHTML=s.docs.filter(d=>d.id!==me.uid&&d.data().status==="active").map(d=>row(d,"active")).join("")||"<tr><td>Ninguém ainda.</td></tr>";
  }catch(e){console.error(e)}
+ if(leader){try{const s=await getDocs(query(collection(db,"users"),where("status","==","rejected")));
+  $("rejWrap").style.display=s.size?"":"none";
+  $("rej").innerHTML=s.docs.map(d=>row(d,"rejected")).join("")}catch(e){console.error(e)}}
 }
-document.addEventListener("click",async e=>{const b=e.target.closest("[data-act=save]");if(!b)return;
- const tr=b.closest("tr"),role=tr.querySelector("[data-k=role]").value;
- const dept=leader?tr.querySelector("[data-k=dept]").value:me.department;
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b)return;
+ const tr=b.closest("tr"),id=tr.dataset.id,act=b.dataset.act;
  b.disabled=true;
- try{await updateDoc(doc(db,"users",tr.dataset.id),{role,department:dept,status:"active"});await load()}
- catch(err){console.error(err);alert("Sem permissão para esta ação.");b.disabled=false}});
+ try{
+  if(act==="save"){
+   const role=tr.querySelector("[data-k=role]").value;
+   const dept=leader?tr.querySelector("[data-k=dept]").value:me.department;
+   await updateDoc(doc(db,"users",id),{role,department:dept,status:"active"});
+  }else{
+   const msg=act==="deny"?"Negar este cadastro?":"Remover esta pessoa? Ela perde o acesso.";
+   if(!confirm(msg)){b.disabled=false;return}
+   await updateDoc(doc(db,"users",id),{role:"pending",department:null,status:"rejected"});
+  }
+  await load();
+ }catch(err){console.error(err);alert("Sem permissão para esta ação (publique as regras novas).");b.disabled=false}});
 load();
 </script></body></html>
