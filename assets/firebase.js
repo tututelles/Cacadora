@@ -16,10 +16,10 @@ export const db = getFirestore(app);
 
 export const DEPARTMENTS = [
   { id: "financeiro", name: "Financeiro", desc: "Orçamento, contas e relatórios" },
-  { id: "prod", name: "Produtos", desc: "Vendas e relacionamento" },
+  { id: "produtos", name: "Produtos", desc: "Vendas e relacionamento" },
   { id: "esportes", name: "Esportes", desc: "Organização das modalidades e competições" },
   { id: "mkt", name: "Marketing", desc: "Marca e comunicação" },
-  { id: "bat", name: "Bateria", desc: "Processos e logística" },
+  { id: "bateria", name: "Bateria", desc: "Processos e logística" },
   { id: "eventos", name: "Eventos", desc: "Elaboração dos eventos da CDR" }
 ];
 export const ROLE_LABEL = { presidente:"Presidente", vice:"Vice-presidente", diretor:"Diretor", gerente:"Gerente", secretario:"Secretario", pending:"Pendente" };
