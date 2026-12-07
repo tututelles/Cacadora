@@ -2,28 +2,13 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// COLE AQUI a config do seu projeto (Firebase Console > Configuracoes > Seus apps)
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyAT4WpIkNNnO-JyKUx8WVE9DowXAmDf_tY",
   authDomain: "cacadora-17455.firebaseapp.com",
   projectId: "cacadora-17455",
   storageBucket: "cacadora-17455.firebasestorage.app",
-  messagingSenderId: "499180641034",
   appId: "1:499180641034:web:c93529716d6b81dff5b8f3",
-  measurementId: "G-R88M6VJP7F"
 };
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
