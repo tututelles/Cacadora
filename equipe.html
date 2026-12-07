@@ -1,26 +1,32 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Equipe</title><link rel="stylesheet" href="assets/style.css"></head><body><nav id="nav"></nav><main>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Equipe</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><nav id="nav"></nav><main>
 <h1>Equipe</h1><p class="sub">Aprove cadastros e defina funções.</p>
+<div class="msg" id="err"></div>
 <h2>Pendentes</h2><table><tbody id="pend"></tbody></table>
 <h2>Membros</h2><table><tbody id="act"></tbody></table></main>
 <script type="module">
 import {db,guard,navbar,isLeader,DEPARTMENTS,ROLE_LABEL,deptName,esc} from "./assets/firebase.js";
 import {collection,query,where,getDocs,doc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $=id=>document.getElementById(id);
 const me=await guard({manage:true});navbar(me);
 const leader=isLeader(me);
 const roles=leader?["presidente","vice","diretor","gerente","colaborador"]:["gerente","colaborador"];
 const opts=(arr,fn,sel)=>arr.map(x=>`<option value="${fn(x)[0]}" ${fn(x)[0]===sel?"selected":""}>${fn(x)[1]}</option>`).join("");
-async function load(){
- const pend=await getDocs(query(collection(db,"users"),where("status","==","pending")));
- const act=leader?await getDocs(query(collection(db,"users"),where("status","==","active")))
-  :await getDocs(query(collection(db,"users"),where("department","==",me.department)));
- document.getElementById("pend").innerHTML=pend.docs.map(d=>row(d,true)).join("")||"<tr><td>Nenhum cadastro pendente.</td></tr>";
- document.getElementById("act").innerHTML=act.docs.filter(d=>d.id!==me.uid).map(d=>row(d,false)).join("")||"<tr><td>Ninguém ainda.</td></tr>";
-}
 function row(d,pending){const u=d.data();
  const dept=leader?`<select data-k="dept">${opts(DEPARTMENTS,x=>[x.id,x.name],u.department)}</select>`:`<span>${deptName(me.department)}</span>`;
  return `<tr data-id="${d.id}"><td>${esc(u.name)}<br><small style="color:var(--mut)">${esc(u.email)}</small></td><td>${dept}</td>
  <td><select data-k="role">${opts(roles,x=>[x,ROLE_LABEL[x]],u.role==="pending"?"colaborador":u.role)}</select></td>
  <td><button class="sm" data-act="save">${pending?"Aprovar":"Salvar"}</button></td></tr>`}
+async function load(){
+ $("err").textContent="";
+ try{const pend=await getDocs(query(collection(db,"users"),where("status","==","pending")));
+  $("pend").innerHTML=pend.docs.map(d=>row(d,true)).join("")||"<tr><td>Nenhum cadastro pendente.</td></tr>";
+ }catch(e){console.error(e);$("err").textContent="Erro ao ler pendentes: "+e.code+" — as regras não reconhecem seu perfil (confira role=presidente e status=active exatos) ou não foram publicadas."}
+ try{const act=leader?await getDocs(query(collection(db,"users"),where("status","==","active")))
+   :await getDocs(query(collection(db,"users"),where("department","==",me.department)));
+  $("act").innerHTML=act.docs.filter(d=>d.id!==me.uid).map(d=>row(d,false)).join("")||"<tr><td>Ninguém ainda.</td></tr>";
+ }catch(e){console.error(e)}
+}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act=save]");if(!b)return;
  const tr=b.closest("tr"),role=tr.querySelector("[data-k=role]").value;
  const dept=leader?tr.querySelector("[data-k=dept]").value:me.department;
