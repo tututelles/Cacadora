@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistema de Diretorias</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1d2433;--mu:#6b7385;--pr:#2f5bea;--bd:#e1e4ec}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2030;--tx:#e8ebf3;--mu:#98a0b5;--pr:#6b8cff;--bd:#2c3348}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap;gap:8px}
+main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+button{cursor:pointer;background:var(--pr);color:#fff;border:0}button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.row>*{flex:1;min-width:140px}
+nav{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}nav button{flex:none}nav button.on{background:var(--pr);color:#fff}nav button:not(.on){background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.mu{color:var(--mu);font-size:13px}.tag{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--bd);font-size:12px}
+.it{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}.it:first-child{border:0}
+.auth{max-width:340px;margin:12vh auto}a{color:var(--pr)}
+</style></head><body><div id="app"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// >>> COLE AQUI a config do seu projeto Firebase (Configurações do projeto > Seus apps > Web)
+const firebaseConfig={apiKey:"AIzaSyAT4WpIkNNnO-JyKUx8WVE9DowXAmDf_tY",authDomain:"cacadora-17455.firebaseapp.com",projectId:"cacadora-17455",appId:"1:499180641034:web:c93529716d6b81dff5b8f3"};
+
+const fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
+const ROLES={presidente:"Presidente",vice:"Vice-presidente",diretor:"Diretor(a)",secretario:"Secretário(a)",pendente:"Aguardando aprovação"};
+const ST={pendente:"A fazer",andamento:"Em andamento",concluida:"Concluída"};
+const S={u:null,me:null,dirs:[],users:[],tasks:[],docs:[],drives:{},tab:"tasks",f:"",unsub:[]};
+const $=s=>document.querySelector(s),esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isAll=()=>S.me&&(["presidente","vice"].includes(S.me.role)||S.me.dir==="geral");
+const isMgr=()=>isAll()||S.me?.role==="diretor";
+const dirs=()=>[{id:"geral",name:"Diretoria Geral"},...S.dirs];
+const dn=id=>dirs().find(d=>d.id===id)?.name||"—";
+const un=id=>S.users.find(u=>u.id===id)?.name||"—";
+
+onAuthStateChanged(auth,u=>{S.unsub.forEach(f=>f());S.unsub=[];S.u=u;S.me=null;if(!u)return render();
+ S.unsub.push(onSnapshot(doc(db,"users",u.uid),s=>{S.me=s.exists()?{id:s.id,...s.data()}:null;if(S.me&&!S.listening){S.listening=true;listen()}render()}))});
+
+function listen(){const m=S.me,all=isAll();
+ const scope=c=>all?collection(db,c):query(collection(db,c),where("dir","==",m.dir||"_"));
+ const sub=(c,k)=>S.unsub.push(onSnapshot(scope(c),s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>console.warn(c,e.message)));
+ S.unsub.push(all?onSnapshot(collection(db,"drives"),x=>{S.drives={};x.docs.forEach(d=>S.drives[d.id]=d.data());render()}):onSnapshot(doc(db,"drives",m.dir||"_"),x=>{S.drives=x.exists()?{[x.id]:x.data()}:{};render()},e=>console.warn("drives",e.message)));
+ sub("users","users");sub("tasks","tasks");sub("docs","docs");
+ S.unsub.push(onSnapshot(collection(db,"directorates"),s=>{S.dirs=s.docs.map(d=>({id:d.id,...d.data()}));render()}))}
+
+function render(){const A=$("#app");
+ if(!S.u)return A.innerHTML=`<div class="card auth"><h2>Sistema de Diretorias</h2><input id="n" placeholder="Nome (só no cadastro)" style="width:100%;margin-bottom:8px"><input id="e" type="email" placeholder="E-mail" style="width:100%;margin-bottom:8px"><input id="p" type="password" placeholder="Senha (6+)" style="width:100%;margin-bottom:8px"><div class="row"><button onclick="login()">Entrar</button><button class="g" onclick="signup()">Cadastrar</button></div><p class="mu" id="err"></p></div>`;
+ if(!S.me)return A.innerHTML=`<main class="card">Carregando…</main>`;
+ if(S.me.role==="pendente")return A.innerHTML=`<div class="card auth"><h3>Olá, ${esc(S.me.name)}</h3><p>Seu cadastro aguarda aprovação da presidência ou da Diretoria Geral, que definirá seu cargo e diretoria.</p><button class="g" onclick="out()">Sair</button></div>`;
+ const tabs=[["tasks","Tarefas"],["docs","Documentos"],...(isMgr()?[["team","Equipe"]]:[]),...(isAll()?[["dirs","Diretorias"]]:[])];
+ A.innerHTML=`<header><b>Sistema de Diretorias</b><span>${esc(S.me.name)} · <span class="tag">${ROLES[S.me.role]}</span> <span class="tag">${esc(dn(S.me.dir))}</span> <button class="g" onclick="out()">Sair</button></span></header><main><nav>${tabs.map(([k,l])=>`<button class="${S.tab===k?"on":""}" onclick="S.tab='${k}';render()">${l}</button>`).join("")}</nav>${isAll()&&["tasks","docs"].includes(S.tab)?`<div class="row"><select onchange="S.f=this.value;render()"><option value="">Todas as diretorias</option>${dirs().map(d=>`<option value="${d.id}" ${S.f===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></div>`:""}${{tasks:tTasks,docs:tDocs,team:tTeam,dirs:tDirs}[S.tab]()}</main>`}
+
+const dirSel=(id,sel)=>`<select id="${id}" ${id==="td"?'onchange="render2()"':""}>${(isAll()?dirs():dirs().filter(d=>d.id===S.me.dir)).map(d=>`<option value="${d.id}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("")}</select>`;
+const secs=d=>S.users.filter(u=>u.role==="secretario"&&u.dir===d);
+
+function tTasks(){let L=S.tasks.filter(t=>(!S.f||t.dir===S.f)&&(isMgr()||t.to===S.u.uid));
+ const form=isMgr()?`<div class="card"><b>Nova tarefa</b><div class="row" style="margin-top:8px"><input id="tt" placeholder="Título"><input id="tdue" type="date"></div><textarea id="tx" placeholder="Descrição" style="width:100%;margin-bottom:8px"></textarea><div class="row">${dirSel("td",S.td||S.me.dir)}<select id="ta"></select><button onclick="addTask()">Atribuir</button></div></div>`:"";
+ setTimeout(render2,0);
+ return form+`<div class="card"><b>Tarefas</b>${L.length?L.sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")).map(t=>`<div class="it"><div><b>${esc(t.title)}</b> <span class="tag">${ST[t.status]}</span><div class="mu">${esc(t.desc)}</div><div class="mu">${esc(un(t.to))} · ${esc(dn(t.dir))}${t.due?" · prazo "+t.due.split("-").reverse().join("/"):""}</div></div><div>${t.to===S.u.uid||isMgr()?`<select onchange="setSt('${t.id}',this.value)">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>`:""}${isMgr()?` <button class="g" onclick="del('tasks','${t.id}')">✕</button>`:""}</div></div>`).join(""):`<p class="mu">Nenhuma tarefa.</p>`}</div>`}
+window.render2=()=>{const d=$("#td")?.value,a=$("#ta");if(!a)return;S.td=d;const keep=a.value;a.innerHTML=`<option value="__rand">🎲 Aleatório (secretário com menos tarefas)</option>`+secs(d).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join("");if([...a.options].some(o=>o.value===keep))a.value=keep};
+
+const driveId=u=>((u||"").match(/folders\/([\w-]+)|[?&]id=([\w-]+)/)||[]).slice(1).find(Boolean);
+function tDocs(){const vis=dirs().filter(d=>isAll()?(!S.f||d.id===S.f):d.id===S.me.dir);const L=S.docs.filter(d=>!S.f||d.dir===S.f);
+ return `<div class="card"><b>Registrar ata / documento</b><div class="row" style="margin-top:8px"><input id="dt" placeholder="Título"><select id="dty"><option>Ata</option><option>Atividade</option><option>Outro</option></select></div><div class="row"><input id="du" placeholder="Link do arquivo no Drive">${dirSel("dd",S.me.dir)}<button onclick="addDoc2()">Salvar</button></div></div>`+
+ vis.map(d=>{const u=S.drives[d.id]?.url,id=driveId(u),can=isAll()||(S.me.role==="diretor"&&S.me.dir===d.id),a=L.filter(x=>x.dir===d.id);
+ return `<div class="card"><b>📁 ${esc(d.name)}</b><div class="row" style="margin-top:8px">${u?`<a href="${esc(u)}" target="_blank" rel="noopener"><button>Abrir Drive / enviar arquivos</button></a>`:`<span class="mu">Drive ainda não configurado${can?"":" — peça ao diretor(a)"}.</span>`}</div>${can?`<div class="row"><input id="dr_${d.id}" placeholder="Cole o link da pasta do Drive desta diretoria" value="${esc(u||"")}"><button class="g" onclick="setDrive('${d.id}')">Salvar link</button></div>`:""}${id?`<details><summary class="mu">Ver arquivos da pasta aqui</summary><iframe src="https://drive.google.com/embeddedfolderview?id=${id}#list" style="width:100%;height:320px;border:1px solid var(--bd);border-radius:8px;margin-top:8px"></iframe></details>`:""}${a.sort((x,y)=>(y.at||"").localeCompare(x.at||"")).map(x=>`<div class="it"><div><span class="tag">${esc(x.type)}</span> <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><div class="mu">${esc(un(x.by))} · ${(x.at||"").slice(0,10).split("-").reverse().join("/")}</div></div>${isMgr()?`<button class="g" onclick="del('docs','${x.id}')">✕</button>`:""}</div>`).join("")}</div>`}).join("")}
+
+function tTeam(){return `<div class="card"><b>Equipe</b>${S.users.filter(u=>!S.f||u.dir===S.f).map(u=>`<div class="it"><div>${esc(u.name)} <span class="mu">${esc(u.email)}</span></div><div>${isAll()?`<select onchange="setU('${u.id}','role',this.value)">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?"selected":""}>${v}</option>`).join("")}</select> <select onchange="setU('${u.id}','dir',this.value)"><option value="">Sem diretoria</option>${dirs().map(d=>`<option value="${d.id}" ${u.dir===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select>`:`<span class="tag">${ROLES[u.role]}</span>`}</div></div>`).join("")}</div>`}
+
+function tDirs(){return `<div class="card"><b>Diretorias</b><div class="row" style="margin-top:8px"><input id="dnm" placeholder="Nome da nova diretoria"><button onclick="addDir()">Criar</button></div>${dirs().map(d=>`<div class="it"><span>${esc(d.name)}</span>${d.id!=="geral"?`<button class="g" onclick="del('directorates','${d.id}')">✕</button>`:""}</div>`).join("")}</div>`}
+
+const err=m=>{const e=$("#err");if(e)e.textContent=m};
+Object.assign(window,{S,render,
+ login:()=>signInWithEmailAndPassword(auth,$("#e").value,$("#p").value).catch(e=>err(e.code)),
+ signup:async()=>{const n=$("#n").value.trim();if(!n)return err("Informe o nome.");try{const c=await createUserWithEmailAndPassword(auth,$("#e").value,$("#p").value);await setDoc(doc(db,"users",c.user.uid),{name:n,email:c.user.email,role:"pendente",dir:""})}catch(e){err(e.code)}},
+ out:()=>{S.listening=false;signOut(auth)},
+ addTask:async()=>{const d=$("#td").value,t=$("#tt").value.trim();if(!t)return;let to=$("#ta").value;
+  if(to==="__rand"){const c=secs(d);if(!c.length)return alert("Sem secretários nessa diretoria.");const n=u=>S.tasks.filter(x=>x.to===u.id&&x.status!=="concluida").length,m=Math.min(...c.map(n)),p=c.filter(u=>n(u)===m);to=p[Math.floor(Math.random()*p.length)].id}
+  await addDoc(collection(db,"tasks"),{title:t,desc:$("#tx").value,due:$("#tdue").value,dir:d,to,status:"pendente",by:S.u.uid,at:new Date().toISOString()})},
+ setSt:(id,status)=>updateDoc(doc(db,"tasks",id),{status}),
+ addDoc2:async()=>{const t=$("#dt").value.trim(),u=$("#du").value.trim();if(!t||!/^https?:\/\//.test(u))return alert("Informe título e um link http(s).");await addDoc(collection(db,"docs"),{title:t,url:u,type:$("#dty").value,dir:$("#dd").value,by:S.u.uid,at:new Date().toISOString()})},
+ setU:(id,k,v)=>updateDoc(doc(db,"users",id),{[k]:v}),
+ addDir:async()=>{const n=$("#dnm").value.trim();if(n)await addDoc(collection(db,"directorates"),{name:n})},
+ setDrive:async id=>{const u=$("#dr_"+id).value.trim();if(!/^https:\/\/(drive|docs)\.google\.com\//.test(u))return alert("Cole um link do Google Drive (https://drive.google.com/...).");await setDoc(doc(db,"drives",id),{url:u})},
+ del:(c,id)=>confirm("Excluir?")&&deleteDoc(doc(db,c,id))});
+</script></body></html>
