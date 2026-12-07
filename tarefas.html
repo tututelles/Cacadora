@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tarefas</title><link rel="stylesheet" href="assets/style.css"></head><body><nav id="nav"></nav><main>
+<div class="row" style="justify-content:space-between"><div><h1>Tarefas</h1><p class="sub" id="sub"></p></div>
+<select id="dep" style="width:auto;display:none"></select></div>
+<button id="toggle" class="ghost" style="display:none">+ Nova tarefa</button>
+<form id="form" class="form" style="display:none">
+<input id="title" class="wide" placeholder="Título" required maxlength="120">
+<textarea id="desc" class="wide" rows="2" placeholder="Descrição (opcional)" maxlength="600"></textarea>
+<select id="who"></select><input id="due" type="date">
+<select id="prio"><option value="media">Prioridade média</option><option value="alta">Alta</option><option value="baixa">Baixa</option></select>
+<button>Criar</button></form>
+<div class="msg" id="msg"></div>
+<div class="cols">
+<div class="col"><h3>A fazer</h3><div id="todo"></div></div>
+<div class="col"><h3>Em andamento</h3><div id="doing"></div></div>
+<div class="col"><h3>Concluído</h3><div id="done"></div></div></div></main>
+<script type="module">
+import {db,guard,navbar,isLeader,canAssign,DEPARTMENTS,deptName,esc} from "./assets/firebase.js";
+import {collection,query,where,getDocs,addDoc,updateDoc,deleteDoc,doc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $=id=>document.getElementById(id);
+const p=await guard();navbar(p);
+if(!isLeader(p)&&!p.department){$("msg").textContent="Você não tem diretoria atribuída.";throw 0}
+let dept=new URLSearchParams(location.search).get("id")||(isLeader(p)?DEPARTMENTS[0].id:p.department);
+if(!isLeader(p))dept=p.department;
+if(isLeader(p)){const s=$("dep");s.style.display="";s.innerHTML=DEPARTMENTS.map(d=>`<option value="${d.id}" ${d.id===dept?"selected":""}>${d.name}</option>`).join("");
+ s.onchange=()=>{dept=s.value;load()}}
+const manage=canAssign(p);
+if(manage)$("toggle").style.display="";
+$("toggle").onclick=()=>{const f=$("form");f.style.display=f.style.display==="none"?"":"none"};
+let tasks=[],users=[];
+const PR={alta:"Alta",media:"Média",baixa:"Baixa"};
+async function load(){
+ $("sub").textContent=deptName(dept);$("msg").textContent="";
+ try{
+  const [t,u]=await Promise.all([getDocs(query(collection(db,"tasks"),where("department","==",dept))),getDocs(query(collection(db,"users"),where("department","==",dept)))]);
+  tasks=t.docs.map(d=>({id:d.id,...d.data()}));users=u.docs.map(d=>({uid:d.id,...d.data()}));
+  $("who").innerHTML='<option value="">Sem responsável</option>'+users.filter(x=>x.status==="active").map(x=>`<option value="${x.uid}">${esc(x.name)}</option>`).join("");
+  render();
+ }catch(e){console.error(e);$("msg").textContent="Erro ao carregar (verifique as regras do Firestore)."}
+}
+function render(){
+ const today=new Date().toISOString().slice(0,10);
+ for(const st of ["todo","doing","done"]){
+  $(st).innerHTML=tasks.filter(t=>t.status===st).sort((a,b)=>(a.dueDate||"9").localeCompare(b.dueDate||"9")).map(t=>{
+   const mine=t.assigneeUid===p.uid,can=manage||mine,late=t.status!=="done"&&t.dueDate&&t.dueDate<today;
+   const prev={doing:"todo",done:"doing"}[st],next={todo:"doing",doing:"done"}[st];
+   return `<div class="task" data-id="${t.id}"><b>${esc(t.title)}</b>${t.desc?`<p>${esc(t.desc)}</p>`:""}
+   <div class="row"><span class="tag">${PR[t.priority]||""}</span>${t.assigneeName?`<span class="tag">${esc(t.assigneeName)}</span>`:""}${t.dueDate?`<span class="tag ${late?"late":""}">${t.dueDate.split("-").reverse().join("/")}</span>`:""}</div>
+   ${can?`<div class="row" style="margin-top:10px">${prev?`<button class="ghost sm" data-mv="${prev}">←</button>`:""}${next?`<button class="ghost sm" data-mv="${next}">→</button>`:""}${manage?`<button class="ghost sm" data-del="1">Excluir</button>`:""}</div>`:""}</div>`}).join("")||"<p style='color:var(--mut);font-size:13px'>—</p>";
+ }
+}
+$("form").addEventListener("submit",async e=>{e.preventDefault();
+ const uid=$("who").value,u=users.find(x=>x.uid===uid);
+ try{await addDoc(collection(db,"tasks"),{title:$("title").value.trim(),desc:$("desc").value.trim(),department:dept,assigneeUid:uid||null,assigneeName:u?u.name:null,dueDate:$("due").value||null,priority:$("prio").value,status:"todo",createdBy:p.uid,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  e.target.reset();load()}catch(err){console.error(err);$("msg").textContent="Sem permissão para criar tarefa."}});
+document.addEventListener("click",async e=>{const card=e.target.closest(".task");if(!card)return;const id=card.dataset.id;
+ try{if(e.target.dataset.mv){await updateDoc(doc(db,"tasks",id),{status:e.target.dataset.mv,updatedAt:serverTimestamp()});load()}
+ else if(e.target.dataset.del&&confirm("Excluir tarefa?")){await deleteDoc(doc(db,"tasks",id));load()}}
+ catch(err){console.error(err);$("msg").textContent="Sem permissão para esta ação."}});
+load();
+</script></body></html>

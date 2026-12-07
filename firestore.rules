@@ -6,30 +6,40 @@ service cloud.firestore {
     function active() { return signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().status == 'active'; }
     function leader() { return active() && me().role in ['presidente','vice']; }
     function director() { return active() && me().role == 'diretor'; }
+    function manager() { return active() && me().role in ['diretor','gerente']; }
 
     match /users/{uid} {
       allow read: if signed() && (request.auth.uid == uid || leader()
-        || (director() && (resource.data.status == 'pending' || resource.data.department == me().department)));
+        || (active() && resource.data.department != null && resource.data.department == me().department)
+        || (director() && resource.data.status == 'pending'));
 
-      // cadastro: so cria a si mesmo, sempre pendente e sem cargo
       allow create: if signed() && request.auth.uid == uid
         && request.resource.data.status == 'pending'
         && request.resource.data.role == 'pending'
         && request.resource.data.department == null
         && request.resource.data.keys().hasOnly(['name','email','status','role','department','createdAt']);
 
-      // presidente/vice: tudo. diretor: so pendentes ou do proprio depto, e so cargos baixos
-      allow update: if leader() || (director()
-        && (resource.data.status == 'pending' || resource.data.department == me().department)
-        && request.resource.data.department == me().department
-        && request.resource.data.role in ['gerente','colaborador']
-        && request.resource.data.status == 'active');
+      allow update: if leader()
+        || (signed() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']))
+        || (director()
+            && (resource.data.status == 'pending' || resource.data.department == me().department)
+            && request.resource.data.department == me().department
+            && request.resource.data.role in ['gerente','colaborador']
+            && request.resource.data.status == 'active');
       allow delete: if leader();
     }
 
-    match /departments/{id} {
-      allow read: if leader() || (active() && me().department == id);
-      allow write: if leader();
+    match /tasks/{id} {
+      allow read: if leader() || (active() && me().department == resource.data.department);
+      allow create: if leader() || (manager() && request.resource.data.department == me().department);
+      allow update: if leader()
+        || (manager() && me().department == resource.data.department
+            && request.resource.data.department == resource.data.department)
+        || (active() && me().department == resource.data.department
+            && resource.data.assigneeUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']));
+      allow delete: if leader() || (manager() && me().department == resource.data.department);
     }
   }
 }

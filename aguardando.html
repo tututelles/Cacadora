@@ -1,11 +1,12 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aguardando</title><link rel="stylesheet" href="assets/style.css"></head><body class="center"><div class="box" style="text-align:center">
-<h1>Cadastro recebido</h1><p class="sub">Um diretor precisa definir sua função e diretoria. Volte aqui depois.</p>
+<h1>Cadastro recebido</h1><p class="sub">Um diretor precisa definir sua função e diretoria.</p>
 <button class="ghost" id="chk">Verificar liberação</button> <button class="ghost" id="out">Sair</button></div>
 <script type="module">
 import {auth,db,logout} from "./assets/firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-out.onclick=logout;
+document.getElementById("out").onclick=logout;
 onAuthStateChanged(auth,u=>{if(!u)return location.replace("login.html");
- chk.onclick=async()=>{const s=await getDoc(doc(db,"users",u.uid));if(s.data()?.status==="active")location.replace("dashboard.html");else chk.textContent="Ainda pendente"}});
+ const b=document.getElementById("chk");
+ b.onclick=async()=>{const s=await getDoc(doc(db,"users",u.uid));if(String(s.data()?.status).trim()==="active")location.replace("dashboard.html");else b.textContent="Ainda pendente"}});
 </script></body></html>

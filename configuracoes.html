@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurações</title><link rel="stylesheet" href="assets/style.css"></head><body><nav id="nav"></nav><main><div class="set">
+<h1>Configurações da conta</h1><p class="sub" id="info"></p>
+<h2>Perfil</h2>
+<label>Nome</label><input id="nm" maxlength="80"><label>E-mail</label><input id="em" disabled>
+<button style="margin-top:14px" id="saveName">Salvar nome</button><div class="msg" id="m1"></div>
+<h2>Alterar senha</h2>
+<label>Senha atual</label><input id="cur" type="password" autocomplete="current-password">
+<label>Nova senha (mín. 8)</label><input id="nw" type="password" autocomplete="new-password">
+<button style="margin-top:14px" id="savePass">Alterar senha</button><div class="msg" id="m2"></div>
+<h2>Sessão</h2><button class="ghost" id="resetMail">Enviar e-mail de redefinição</button><div class="msg" id="m3"></div>
+</div></main>
+<script type="module">
+import {auth,db,guard,navbar,ROLE_LABEL,deptName} from "./assets/firebase.js";
+import {updateProfile,updatePassword,reauthenticateWithCredential,EmailAuthProvider,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {doc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const $=id=>document.getElementById(id);
+const p=await guard();navbar(p);
+$("nm").value=p.name;$("em").value=p.email;
+$("info").textContent=`${ROLE_LABEL[p.role]||p.role} · ${p.department?deptName(p.department):"Todas as diretorias"}`;
+const say=(id,t,ok)=>{$(id).className="msg"+(ok?" ok":"");$(id).textContent=t};
+$("saveName").onclick=async()=>{const n=$("nm").value.trim();if(n.length<3)return say("m1","Nome muito curto.");
+ try{await updateDoc(doc(db,"users",p.uid),{name:n});await updateProfile(auth.currentUser,{displayName:n});say("m1","Nome atualizado.",1)}
+ catch(e){console.error(e);say("m1","Não foi possível salvar (publique as regras atualizadas).")}};
+$("savePass").onclick=async()=>{if($("nw").value.length<8)return say("m2","Mínimo de 8 caracteres.");
+ try{await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,$("cur").value));
+  await updatePassword(auth.currentUser,$("nw").value);$("cur").value=$("nw").value="";say("m2","Senha alterada.",1)}
+ catch(e){console.error(e);say("m2",e.code==="auth/invalid-credential"||e.code==="auth/wrong-password"?"Senha atual incorreta.":"Erro ao alterar a senha.")}};
+$("resetMail").onclick=async()=>{await sendPasswordResetEmail(auth,p.email).catch(()=>{});say("m3","E-mail enviado.",1)};
+</script></body></html>
