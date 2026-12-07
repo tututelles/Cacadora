@@ -16,13 +16,13 @@ export const db = getFirestore(app);
 
 export const DEPARTMENTS = [
   { id: "financeiro", name: "Financeiro", desc: "Orçamento, contas e relatórios" },
-  { id: "rh", name: "Recursos Humanos", desc: "Pessoas, cultura e contratações" },
-  { id: "comercial", name: "Comercial", desc: "Vendas e relacionamento" },
-  { id: "ti", name: "Tecnologia", desc: "Sistemas e infraestrutura" },
-  { id: "operacoes", name: "Operações", desc: "Processos e logística" },
-  { id: "marketing", name: "Marketing", desc: "Marca e comunicação" }
+  { id: "prod", name: "Produtos", desc: "Vendas e relacionamento" },
+  { id: "esportes", name: "Esportes", desc: "Organização das modalidades e competições" },
+  { id: "mkt", name: "Marketing", desc: "Marca e comunicação" },
+  { id: "bat", name: "Bateria", desc: "Processos e logística" },
+  { id: "eventos", name: "Eventos", desc: "Elaboração dos eventos da CDR" }
 ];
-export const ROLE_LABEL = { presidente:"Presidente", vice:"Vice-presidente", diretor:"Diretor", gerente:"Gerente", colaborador:"Colaborador", pending:"Pendente" };
+export const ROLE_LABEL = { presidente:"Presidente", vice:"Vice-presidente", diretor:"Diretor", gerente:"Gerente", secretario:"Secretario", pending:"Pendente" };
 export const isLeader = p => ["presidente","vice"].includes(p.role);
 export const canManage = p => isLeader(p) || p.role === "diretor";
 export const canAssign = p => canManage(p) || p.role === "gerente";
