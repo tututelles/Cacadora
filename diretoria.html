@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diretoria</title><link rel="stylesheet" href="assets/style.css"></head><body><nav id="nav"></nav><main>
+<a href="dashboard.html" style="color:var(--mut)">← Voltar</a>
+<h1 id="t" style="margin-top:12px"></h1><p class="sub" id="d"></p>
+<h2>Equipe</h2><table><thead><tr><th>Nome</th><th>Função</th></tr></thead><tbody id="b"></tbody></table></main>
+<script type="module">
+import {db,guard,navbar,isLeader,DEPARTMENTS,ROLE_LABEL} from "./assets/firebase.js";
+import {collection,query,where,getDocs} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const p=await guard();navbar(p);
+const id=new URLSearchParams(location.search).get("id");
+const dep=DEPARTMENTS.find(x=>x.id===id);
+if(!dep||(!isLeader(p)&&p.department!==id))location.replace("dashboard.html");
+t.textContent=dep.name;d.textContent=dep.desc;
+const s=await getDocs(query(collection(db,"users"),where("department","==",id)));
+b.innerHTML=s.docs.map(x=>x.data()).sort((a,c)=>a.name.localeCompare(c.name)).map(u=>`<tr><td>${esc(u.name)}</td><td>${ROLE_LABEL[u.role]}</td></tr>`).join("")||"<tr><td colspan=2>Sem membros.</td></tr>";
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+</script></body></html>

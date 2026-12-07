@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function signed() { return request.auth != null; }
+    function active() { return signed() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().status == 'active'; }
+    function leader() { return active() && me().role in ['presidente','vice']; }
+    function director() { return active() && me().role == 'diretor'; }
+
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || leader()
+        || (director() && (resource.data.status == 'pending' || resource.data.department == me().department)));
+
+      // cadastro: so cria a si mesmo, sempre pendente e sem cargo
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'pending'
+        && request.resource.data.department == null
+        && request.resource.data.keys().hasOnly(['name','email','status','role','department','createdAt']);
+
+      // presidente/vice: tudo. diretor: so pendentes ou do proprio depto, e so cargos baixos
+      allow update: if leader() || (director()
+        && (resource.data.status == 'pending' || resource.data.department == me().department)
+        && request.resource.data.department == me().department
+        && request.resource.data.role in ['gerente','colaborador']
+        && request.resource.data.status == 'active');
+      allow delete: if leader();
+    }
+
+    match /departments/{id} {
+      allow read: if leader() || (active() && me().department == id);
+      allow write: if leader();
+    }
+  }
+}

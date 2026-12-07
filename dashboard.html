@@ -1,0 +1,9 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diretorias</title><link rel="stylesheet" href="assets/style.css"></head><body><nav id="nav"></nav><main>
+<h1>Diretorias</h1><p class="sub" id="sub"></p><div class="grid" id="g"></div></main>
+<script type="module">
+import {guard,navbar,isLeader,DEPARTMENTS} from "./assets/firebase.js";
+const p=await guard();navbar(p);
+const list=isLeader(p)?DEPARTMENTS:DEPARTMENTS.filter(d=>d.id===p.department);
+sub.textContent=isLeader(p)?"Acesso total a todas as diretorias.":"Você acessa apenas a sua diretoria.";
+g.innerHTML=list.map(d=>`<a class="card" href="diretoria.html?id=${d.id}"><h3>${d.name}</h3><p>${d.desc}</p></a>`).join("")||"<p class='sub'>Nenhuma diretoria atribuída.</p>";
+</script></body></html>

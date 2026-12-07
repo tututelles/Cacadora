@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cadastro</title><link rel="stylesheet" href="assets/style.css"></head><body class="center"><form class="box" id="f">
+<h1>Criar conta</h1><p class="sub">Seu acesso será liberado por um diretor.</p>
+<label>Nome completo</label><input id="name" required minlength="3" autocomplete="name">
+<label>E-mail</label><input id="email" type="email" required autocomplete="email">
+<label>Senha (mín. 8 caracteres)</label><input id="pass" type="password" required minlength="8" autocomplete="new-password">
+<button class="full">Cadastrar</button><div class="msg" id="m"></div>
+<div class="foot">Já tem conta? <a href="login.html">Entrar</a></div></form>
+<script type="module">
+import {auth,db} from "./assets/firebase.js";
+import {createUserWithEmailAndPassword,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+f.onsubmit=async e=>{e.preventDefault();m.textContent="";
+ try{const c=await createUserWithEmailAndPassword(auth,email.value,pass.value);
+  await updateProfile(c.user,{displayName:name.value});
+  await setDoc(doc(db,"users",c.user.uid),{name:name.value.trim(),email:email.value,status:"pending",role:"pending",department:null,createdAt:serverTimestamp()});
+  location.replace("aguardando.html")}
+ catch(err){m.textContent=err.code==="auth/email-already-in-use"?"E-mail já cadastrado.":"Não foi possível cadastrar."}};
+</script></body></html>
