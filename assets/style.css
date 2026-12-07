@@ -42,3 +42,6 @@ h2{font-size:15px;font-weight:600;margin-top:36px}
 .form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:14px}
 .form .wide{grid-column:1/-1}
 .set{max-width:420px}
+.favicon.png{
+    border-radius: 50%;
+}
