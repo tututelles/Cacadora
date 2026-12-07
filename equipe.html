@@ -10,7 +10,7 @@ import {collection,query,where,getDocs,doc,updateDoc} from "https://www.gstatic.
 const $=id=>document.getElementById(id);
 const me=await guard({manage:true});navbar(me);
 const leader=isLeader(me);
-const roles=leader?["presidente","vice","diretor","gerente","secretario"]:["gerente","secretario"];
+const roles=leader?["presidente","vice","diretor","gerente","colaborador"]:["gerente","colaborador"];
 const opts=(arr,fn,sel)=>arr.map(x=>`<option value="${fn(x)[0]}" ${fn(x)[0]===sel?"selected":""}>${fn(x)[1]}</option>`).join("");
 function row(d,pending){const u=d.data();
  const dept=leader?`<select data-k="dept">${opts(DEPARTMENTS,x=>[x.id,x.name],u.department)}</select>`:`<span>${deptName(me.department)}</span>`;
