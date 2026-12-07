@@ -1,18 +1,30 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cadastro</title><link rel="stylesheet" href="assets/style.css"></head><body class="center"><form class="box" id="f">
+
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cadastro</title><link rel="stylesheet" href="assets/style.css"></head>
+<body class="center"><form class="box" id="form">
 <h1>Criar conta</h1><p class="sub">Seu acesso será liberado por um diretor.</p>
-<label>Nome completo</label><input id="name" required minlength="3" autocomplete="name">
-<label>E-mail</label><input id="email" type="email" required autocomplete="email">
-<label>Senha (mín. 8 caracteres)</label><input id="pass" type="password" required minlength="8" autocomplete="new-password">
-<button class="full">Cadastrar</button><div class="msg" id="m"></div>
+<label>Nome completo</label><input id="fullName" required minlength="3" autocomplete="name">
+<label>E-mail</label><input id="emailInput" type="email" required autocomplete="email">
+<label>Senha (mín. 8 caracteres)</label><input id="passInput" type="password" required minlength="8" autocomplete="new-password">
+<button class="full" id="btn">Cadastrar</button><div class="msg" id="msg"></div>
 <div class="foot">Já tem conta? <a href="login.html">Entrar</a></div></form>
 <script type="module">
 import {auth,db} from "./assets/firebase.js";
 import {createUserWithEmailAndPassword,updateProfile} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {doc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-f.onsubmit=async e=>{e.preventDefault();m.textContent="";
- try{const c=await createUserWithEmailAndPassword(auth,email.value,pass.value);
-  await updateProfile(c.user,{displayName:name.value});
-  await setDoc(doc(db,"users",c.user.uid),{name:name.value.trim(),email:email.value,status:"pending",role:"pending",department:null,createdAt:serverTimestamp()});
-  location.replace("aguardando.html")}
- catch(err){m.textContent=err.code==="auth/email-already-in-use"?"E-mail já cadastrado.":"Não foi possível cadastrar."}};
+const $=id=>document.getElementById(id);
+$("form").addEventListener("submit",async e=>{
+ e.preventDefault();$("msg").textContent="";$("btn").disabled=true;
+ const nome=$("fullName").value.trim(),mail=$("emailInput").value.trim(),senha=$("passInput").value;
+ try{
+  const c=await createUserWithEmailAndPassword(auth,mail,senha);
+  try{await updateProfile(c.user,{displayName:nome})}catch{}
+  await setDoc(doc(db,"users",c.user.uid),{name:nome,email:mail,status:"pending",role:"pending",department:null,createdAt:serverTimestamp()});
+  location.replace("aguardando.html");
+ }catch(err){
+  console.error(err);
+  const map={"auth/email-already-in-use":"E-mail já cadastrado.","auth/weak-password":"Senha fraca (mín. 8).","auth/operation-not-allowed":"Ative o login E-mail/senha no Firebase.","auth/invalid-api-key":"API key inválida em assets/firebase.js.","auth/configuration-not-found":"Ative o Authentication no Firebase.","permission-denied":"Firestore bloqueou: publique as regras (firestore.rules).","unavailable":"Firestore indisponível: crie o banco de dados."};
+  $("msg").textContent=map[err.code]||("Erro: "+(err.code||err.message));
+  $("btn").disabled=false;
+ }
+});
 </script></body></html>
